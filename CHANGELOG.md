@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 1.1.0  
-**Last updated:** 2026-12-25T07:52:09Z  
+**Current version:** 1.2.0  
+**Last updated:** 2026-12-25T08:55:53Z  
+
+---
+
+## [1.2.0] - 2026-12-25
+
+**PR:** #466  
+
+**✨ Features**
+- The release PR is merged with a merge commit; the follow-up workflow for other merges is removed — guidance comment and docs name the manual RELEASE-PUBLISH run
+- Remote scripts receive secrets as environment variables — SSH deploy and preview steps pass values with env and envs, sudo reads the password with printf
+
+**🐛 Fixes**
+- Nginx deploy keeps both containers when the old port cannot be put back — the new container is removed only after the old port is active again
+- The user's own workflow changes are kept on a second backup and on uninstall — numbered backups, uninstall keeps changed files, CRLF counts as unchanged
+- nginx_무중단_배포가_실패하면_서비스가_내려가고_다른_서비스에도_영향을_줌 — 전환 실패 시 이전 포트로 되돌리고 실패 처리, nginx 재시작 제거, 이전 컨테이너 이미지만 삭제, 설정 잠금과 동시 실행 방지
+
+**📝 Documentation**
+- Comments of the backup and uninstall code match the behaviour —
 
 ---
 
