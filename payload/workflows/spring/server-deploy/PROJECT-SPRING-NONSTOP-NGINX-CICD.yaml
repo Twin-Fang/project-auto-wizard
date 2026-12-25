@@ -67,6 +67,11 @@ on:
   #     - {{MAIN_BRANCH}}
   workflow_dispatch:
 
+# Two runs of this workflow must not switch the same containers at once
+concurrency:
+  group: ${{ github.workflow }}-deploy
+  cancel-in-progress: false
+
 env:
   # Project settings - change to your actual project name
   PROJECT_NAME: "__PROJECT_NAME__"  # @wizard ask:@repo
@@ -327,6 +332,77 @@ jobs:
             m image_pull image="${IMAGE}"
             SUDO docker pull "${IMAGE}"
 
+            # One lock per nginx config file: projects that share it must not overwrite each other's switch
+            LOCK_FILE="/tmp/paw-nginx-$(printf '%s' "${NGINX_RP_CONF}" | cksum | cut -d' ' -f1).lock"
+            lock_conf() {
+              if ! command -v flock >/dev/null 2>&1; then m nginx_lock_unavailable; return 0; fi
+              [ -e "${LOCK_FILE}" ] || : > "${LOCK_FILE}"
+              exec 9<"${LOCK_FILE}"
+              flock -w 300 9 || { m nginx_lock_timeout file="${LOCK_FILE}"; exit 1; }
+            }
+            unlock_conf() { exec 9<&-; }
+
+            # In the server block of SERVICE_DOMAIN, only proxy_pass lines that point at the blue or green port:
+            # mode=read prints the first such port, mode=write sets them to new_port
+            NGINX_AWK='
+              BEGIN {
+                inserver = 0; depth = 0; entry_depth = 0
+                n = split(dom, parts, "."); dom_esc = parts[1]
+                for (i = 2; i <= n; i++) dom_esc = dom_esc "[.]" parts[i]
+                target = "proxy_pass[[:space:]]+https?://(localhost|127[.]0[.]0[.]1):(" blue "|" green ")([^0-9]|$)"
+              }
+              {
+                line = $0
+                sub(/#.*/, "", line)
+                opened = gsub(/[{]/, "{", line)
+                closed = gsub(/[}]/, "}", line)
+                depth += opened - closed
+                if (!inserver && line ~ "^[[:space:]]*server_name([[:space:]][^;]*)?[[:space:]]" dom_esc "([[:space:];]|$)") {
+                  inserver = 1; entry_depth = depth
+                }
+                if (inserver && line ~ target) {
+                  if (mode == "read") {
+                    match(line, target)
+                    port = substr(line, RSTART, RLENGTH)
+                    sub(/.*:/, "", port)
+                    sub(/[^0-9].*/, "", port)
+                    print port
+                    exit
+                  }
+                  sub(":(" blue "|" green ")", ":" new_port)
+                }
+                if (mode == "write") print
+                if (inserver && depth < entry_depth) inserver = 0
+              }
+            '
+            nginx_awk() {
+              SUDO awk -v dom="${SERVICE_DOMAIN}" -v blue="${BLUE_PORT}" -v green="${GREEN_PORT}" "$@" "${NGINX_AWK}" "${NGINX_RP_CONF}"
+            }
+            active_port() { nginx_awk -v mode=read; }
+            set_port() {
+              local tmp
+              tmp="$(mktemp)"
+              nginx_awk -v mode=write -v new_port="$1" > "${tmp}"
+              [ -s "${tmp}" ] || { rm -f "${tmp}"; return 1; }
+              SUDO cp "${tmp}" "${NGINX_RP_CONF}"
+              rm -f "${tmp}"
+              [ "$(active_port)" = "$1" ]
+            }
+            # Never restart nginx: other services behind it would drop
+            reload_nginx() { SUDO nginx -t && SUDO systemctl reload nginx; }
+            answers() {
+              curl -fsS "http://127.0.0.1:$1${HEALTHCHECK_PATH}" >/dev/null 2>&1 || curl -fsS "http://127.0.0.1:$1/" >/dev/null 2>&1
+            }
+            running() { SUDO docker ps --format '{{.Names}}' | grep -Eq "^$1\$"; }
+            remove_with_image() {
+              local image
+              image="$(SUDO docker inspect --format '{{.Image}}' "$1" 2>/dev/null || true)"
+              m old_removed name="$1"
+              SUDO docker rm -f "$1" || true
+              # Only this container's image; docker refuses while another container uses it
+              if [ -n "${image}" ]; then SUDO docker rmi "${image}" || m old_image_kept image="${image}"; fi
+            }
+
             # 2. Back up the nginx config
             m nginx_backup_dir dir="${NGINX_BACKUP_DIR}"
             SUDO mkdir -p "${NGINX_BACKUP_DIR}"
@@ -335,44 +411,35 @@ jobs:
             m nginx_backup_file file="${BACKUP_FILE}"
             SUDO cp "${NGINX_RP_CONF}" "${BACKUP_FILE}"
 
-            # 3. Determine the active port (parse proxy_pass in the nginx config)
-            m nginx_find_active
-            ACTIVE_PORT=$(
-              SUDO awk -v dom="${SERVICE_DOMAIN}" '
-                BEGIN {
-                  inserver=0; depth=0; entry_depth=0;
-                  dom_esc = dom;
-                  gsub(/[.[\]()+*?^$\\|]/, "\\\\&", dom_esc);
-                }
-                {
-                  raw = $0;
-                  line = raw;
-                  sub(/#.*/, "", line);
-                  depth += gsub(/\{/, "{", line);
-                  depth -= gsub(/\}/, "}", line);
-
-                  if (!inserver && line ~ /^[[:space:]]*server_name[[:space:]]+/) {
-                    tmp = line;
-                    sub(/^[[:space:]]*server_name[[:space:]]+/, "", tmp);
-                    sub(/[[:space:]]*;.*/, "", tmp);
-                    if (match(tmp, "(^|[[:space:]])" dom_esc "([[:space:]]|$)")) {
-                      inserver=1; entry_depth=depth;
-                    }
-                  }
-
-                  if (inserver && line ~ /proxy_pass[[:space:]]+https?:\/\/(localhost|127\.0\.0\.1):[0-9]{2,5}/) {
-                    if (match(line, /https?:\/\/(localhost|127\.0\.0\.1):([0-9]{2,5})/, a)) { print a[2]; exit }
-                  }
-
-                  if (inserver && (depth < entry_depth || (depth==0 && entry_depth==0))) inserver=0;
-                }
-              ' "${NGINX_RP_CONF}" || true
-            )
-
-            if [ -z "${ACTIVE_PORT}" ]; then
-              m nginx_active_missing blue="${BLUE_PORT}"
-              ACTIVE_PORT="${BLUE_PORT}"
+            # 3. Make nginx run what the file says (an interrupted deploy can leave them apart), then read the active port
+            lock_conf
+            if ! reload_nginx; then
+              m nginx_preflight_fail
+              exit 1
             fi
+
+            m nginx_find_active
+            ACTIVE_PORT="$(active_port)"
+            if [ -z "${ACTIVE_PORT}" ]; then
+              m nginx_active_missing domain="${SERVICE_DOMAIN}" blue="${BLUE_PORT}" green="${GREEN_PORT}"
+              exit 1
+            fi
+
+            if [ "${ACTIVE_PORT}" = "${BLUE_PORT}" ]; then
+              OTHER_PORT="${GREEN_PORT}"; OTHER_NAME="${GREEN_CONTAINER_NAME}"
+            else
+              OTHER_PORT="${BLUE_PORT}"; OTHER_NAME="${BLUE_CONTAINER_NAME}"
+            fi
+            # nginx points at a port that does not answer while the other color does: serve the healthy one, deploy into the dead one
+            if ! answers "${ACTIVE_PORT}" && running "${OTHER_NAME}" && answers "${OTHER_PORT}"; then
+              sleep 3
+              if ! answers "${ACTIVE_PORT}"; then
+                m nginx_recover dead="${ACTIVE_PORT}" alive="${OTHER_PORT}"
+                set_port "${OTHER_PORT}" && reload_nginx || exit 1
+                ACTIVE_PORT="${OTHER_PORT}"
+              fi
+            fi
+            unlock_conf
             m nginx_active_port port="${ACTIVE_PORT}"
 
             if [ "${ACTIVE_PORT}" = "${BLUE_PORT}" ]; then
@@ -439,70 +506,30 @@ jobs:
               exit 1
             fi
 
-            # 8. Toggle the nginx config port (replace the proxy_pass port)
-            m nginx_toggle old="${ACTIVE_PORT}" new="${NEW_PORT}"
-            TMP_FILE="$(mktemp)"
-            SUDO awk -v dom="${SERVICE_DOMAIN}" -v new_port="${NEW_PORT}" '
-              BEGIN {
-                inserver=0; depth=0; entry_depth=0;
-                dom_esc = dom;
-                gsub(/[.[\]()+*?^$\\|]/, "\\\\&", dom_esc);
-              }
-              {
-                if ($0 ~ "server_name[[:space:]]+" dom_esc "[[:space:]]*;") {
-                  inserver=1;
-                  entry_depth=depth;
-                }
-
-                line = $0;
-                sub(/#.*/, "", line);
-                depth += gsub(/\{/, "{", line);
-                depth -= gsub(/\}/, "}", line);
-
-                if (inserver && \
-                    $0 !~ /^[[:space:]]*#/ && \
-                    $0 ~ /proxy_pass[[:space:]]+https?:\/\/(localhost|127\.0\.0\.1):[0-9]{2,5}/) {
-                  sub(/:[0-9]{2,5}/, ":" new_port);
-                }
-
-                print;
-
-                if (inserver && (depth < entry_depth || (depth == 0 && entry_depth == 0))) {
-                  inserver=0;
-                }
-              }
-            ' "${NGINX_RP_CONF}" > "${TMP_FILE}"
-
-            # 9. Validate the nginx config and reload (restore the backup on failure)
-            m nginx_apply
-            SUDO cp "${TMP_FILE}" "${NGINX_RP_CONF}"
-            if ! (SUDO nginx -t); then
-              m nginx_test_fail
-              SUDO cp "${BACKUP_FILE}" "${NGINX_RP_CONF}"
-              SUDO rm -f "${BACKUP_FILE}"
-              rm -f "${TMP_FILE}"
+            # 8. Switch this domain's port and reload; any failure puts the old port back and fails the run
+            roll_back() {
+              set_port "${ACTIVE_PORT}" && reload_nginx || m nginx_rollback_fail file="${BACKUP_FILE}"
               m nginx_new_cleanup name="${NEW_CONTAINER_NAME}"
               SUDO docker rm -f "${NEW_CONTAINER_NAME}" || true
               exit 1
+            }
+
+            lock_conf
+            m nginx_toggle old="${ACTIVE_PORT}" new="${NEW_PORT}"
+            m nginx_apply
+            if ! set_port "${NEW_PORT}" || ! (SUDO nginx -t); then
+              m nginx_test_fail
+              roll_back
             fi
             m nginx_test_ok
-            rm -f "${TMP_FILE}"
 
             m nginx_reload
             if ! (SUDO systemctl reload nginx); then
               m nginx_reload_fail
-              if ! (SUDO systemctl restart nginx); then
-                m nginx_restart_fail
-                SUDO cp "${BACKUP_FILE}" "${NGINX_RP_CONF}"
-                SUDO systemctl restart nginx
-                SUDO rm -f "${BACKUP_FILE}"
-                m nginx_new_cleanup name="${NEW_CONTAINER_NAME}"
-                SUDO docker rm -f "${NEW_CONTAINER_NAME}" || true
-                exit 1
-              fi
+              roll_back
             fi
 
-            # 10. Verify domain access
+            # 9. Verify domain access
             m nginx_domain_check domain="${SERVICE_DOMAIN}"
             DOMAIN_OK=false
             for i in $(seq 1 ${DOMAIN_CHECK_RETRIES}); do
@@ -518,22 +545,25 @@ jobs:
 
             if [ "${DOMAIN_OK}" != "true" ]; then
               m nginx_domain_fail
+              roll_back
             fi
+            unlock_conf
 
-            # 11. Remove the previous container
+            # 10. Remove the previous container and its image
             m inflight_wait sec="${IN_FLIGHT_WAIT}"
             sleep ${IN_FLIGHT_WAIT}
 
             if SUDO docker ps -a --format '{{.Names}}' | grep -Eq "^${OLD_CONTAINER_NAME}\$"; then
-              m old_removed name="${OLD_CONTAINER_NAME}"
-              SUDO docker rm -f "${OLD_CONTAINER_NAME}" || true
+              remove_with_image "${OLD_CONTAINER_NAME}"
             else
               m old_absent name="${OLD_CONTAINER_NAME}"
             fi
+            # The container SIMPLE-CICD left behind would keep a color port taken for the next deploy
+            if SUDO docker port "${PROJECT_NAME}" 2>/dev/null | grep -Eq ":(${BLUE_PORT}|${GREEN_PORT})\$"; then
+              remove_with_image "${PROJECT_NAME}"
+            fi
 
-            # 12. Clean up dangling images and keep only recent backups
-            m prune_dangling
-            SUDO docker image prune -af
+            # 11. Keep only recent backups
 
             m nginx_backup_keep keep="${NGINX_BACKUP_KEEP}"
             KEEP_PLUS_ONE=$((NGINX_BACKUP_KEEP + 1))
