@@ -199,6 +199,10 @@ jobs:
         uses: appleboy/ssh-action@v1.0.3
         env:
           SSH_AUTH_METHOD: ${{ env.SSH_AUTH_METHOD }}
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          PROJECT_DEPLOY_PORT: ${{ secrets.PROJECT_DEPLOY_PORT || '3000' }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
@@ -207,7 +211,7 @@ jobs:
           port: ${{ env.SSH_PORT }}
           command_timeout: ${{ env.SSH_COMMAND_TIMEOUT }}
           timeout: ${{ env.SSH_CONNECTION_TIMEOUT }}
-          envs: SSH_AUTH_METHOD
+          envs: SSH_AUTH_METHOD,SERVER_PASSWORD,DOCKERHUB_USERNAME,SERVER_HOST,PROJECT_DEPLOY_PORT
           script: |
             set -e
 
@@ -217,16 +221,16 @@ jobs:
             # Set deploy environment variables
             m "${{ env.PAW_M_cicd_setup_env }}"
             export PATH=$PATH:/usr/local/bin
-            export PW=${{ secrets.SERVER_PASSWORD }}
+            export PW="${SERVER_PASSWORD}"
 
             # sudo abstraction per SSH auth method
-            #   password mode: echo $PW | sudo -S  (servers that need a sudo password, e.g. Synology)
+            #   password mode: $PW is piped to sudo -S  (servers that need a sudo password, e.g. Synology)
             #   key mode: plain sudo  (passwordless-sudo servers, e.g. AWS EC2)
             SSH_AUTH_METHOD="${SSH_AUTH_METHOD:-password}"
             if [ "${SSH_AUTH_METHOD}" = "key" ]; then
               SUDO() { sudo "$@"; }
             else
-              SUDO() { echo "$PW" | sudo -S "$@"; }
+              SUDO() { printf '%s\n' "$PW" | sudo -S "$@"; }
             fi
             m "${{ env.PAW_M_cicd_ssh_auth }}" method="${SSH_AUTH_METHOD}"
 
@@ -240,11 +244,11 @@ jobs:
             m "${{ env.PAW_M_cicd_config_project }}" project="$PROJECT_NAME"
             m "${{ env.PAW_M_cicd_config_container }}" container="$CONTAINER_NAME"
             m "${{ env.PAW_M_cicd_config_port }}" port="$PORT"
-            m "${{ env.PAW_M_cicd_config_image }}" image="${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}"
+            m "${{ env.PAW_M_cicd_config_image }}" image="${DOCKERHUB_USERNAME}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}"
 
             # Pull the Docker image
             %%PULL_LINE%%
-            SUDO docker pull ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}
+            SUDO docker pull "${DOCKERHUB_USERNAME}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}"
 
             # Clean up the existing container
             m "${{ env.PAW_M_cicd_container_check }}" container="$CONTAINER_NAME"
@@ -277,7 +281,7 @@ jobs:
               -e NODE_ENV=production \
               -v /etc/localtime:/etc/localtime:ro \
               --restart unless-stopped \
-              ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}
+              "${DOCKERHUB_USERNAME}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}"
 
             # Confirm the deployment
             m "${{ env.PAW_M_cicd_deploy_done }}"
@@ -289,6 +293,6 @@ jobs:
             m "${{ env.PAW_M_cicd_summary_port }}" port="$PORT"
             m "${{ env.PAW_M_cicd_summary_time }}" time="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
             echo ""
-            m "${{ env.PAW_M_cicd_summary_url }}" url="http://${{ secrets.SERVER_HOST }}:${PORT}"
+            m "${{ env.PAW_M_cicd_summary_url }}" url="http://${SERVER_HOST}:${PORT}"
 
 %%FOOTER%%
