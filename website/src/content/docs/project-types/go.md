@@ -31,6 +31,8 @@ For a CLI tool or library that is never deployed, install with `--deploy-style n
 /wizard server status    show the current state
 ```
 
+Only owners, members and collaborators can start these with a comment (in a private repository, anyone who can comment). To change the list, set the repository variable `PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS` to a JSON array, for example `["OWNER","MEMBER"]`.
+
 Requires a running Traefik container (`traefik-network`) and wildcard DNS such as `*.pr.example.com`.
 
 ## Secrets

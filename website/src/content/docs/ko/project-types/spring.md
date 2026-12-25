@@ -38,6 +38,8 @@ PR이나 이슈에 댓글로 씁니다:
 /wizard server status    현재 상태 확인
 ```
 
+이 댓글 명령은 owner, member, collaborator만 실행할 수 있습니다(비공개 저장소는 댓글을 달 수 있는 누구나). 목록을 바꾸려면 저장소 변수 `PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS`에 JSON 배열을 넣으세요. 예: `["OWNER","MEMBER"]`
+
 PR이나 이슈가 닫히면 프리뷰도 삭제됩니다. 서버에 Traefik 컨테이너가 실행 중이어야 하고, `*.pr.example.com` 같은 와일드카드 DNS가 서버를 가리켜야 합니다.
 
 ## Secret
