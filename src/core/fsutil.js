@@ -1,7 +1,7 @@
 // Shared filesystem utilities (byte-for-byte copy, LF preserved). Text is copied as-is so original line endings survive.
 import {
   cpSync, existsSync, readFileSync, writeFileSync, mkdirSync,
-  readdirSync, rmSync, accessSync, constants,
+  readdirSync, rmSync, renameSync, accessSync, constants,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -23,6 +23,18 @@ export function copyFileSync(src, dst) {
 export function copyDirSync(src, dst) {
   mkdirSync(dst, { recursive: true });
   cpSync(src, dst, { recursive: true });
+}
+
+// Moves a file to <file>.bak. A backup already there is first renamed to <file>.2.bak, .3.bak, ...
+// so no earlier backup is ever overwritten.
+export function moveToBackup(p) {
+  const bak = `${p}.bak`;
+  if (existsSync(bak)) {
+    let i = 2;
+    while (existsSync(`${p}.${i}.bak`)) i++;
+    renameSync(bak, `${p}.${i}.bak`);
+  }
+  renameSync(p, bak);
 }
 
 // Delete a file/folder (harmless if missing)

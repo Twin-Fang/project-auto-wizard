@@ -29,7 +29,15 @@ export function sha256(text) {
 // Hash of Flutter app files (Fastfile, ExportOptions.plist) - normalized to LF first so a file that
 // differs only by checkout line endings (autocrlf) is not treated as "modified by the user".
 export function appFileHash(text) {
-  return sha256(String(text).replace(/\r\n/g, "\n"));
+  return sha256(toLf(text));
+}
+
+// A checkout with autocrlf turns LF into CRLF: that alone is not an edit by the user.
+export const toLf = (text) => String(text).replace(/\r\n/g, "\n");
+
+// Whether the file on disk is still what the wizard wrote (known = the baseline's installed hash).
+export function isAsInstalled(text, known) {
+  return !!known && (sha256(text) === known || sha256(toLf(text)) === known);
 }
 
 // null when missing or corrupt - callers fall back to "base unknown" (we never silently use an empty

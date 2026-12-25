@@ -183,6 +183,7 @@ export default {
   "cmd.uninstall.result.readme": "Removed the README.md version section",
   "cmd.uninstall.result.gitignore": "Removed auto-added .gitignore entries",
   "cmd.uninstall.result.versionYml": "Removed version.yml",
+  "cmd.uninstall.result.kept": "Kept {n} files with your own changes or backups (.github/workflows):",
   "cmd.uninstall.result.none": "Nothing was removed.",
   "cmd.uninstall.flow.nothing": "Nothing to remove.",
   "cmd.uninstall.flow.title": "Full removal",
