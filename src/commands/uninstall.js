@@ -12,11 +12,17 @@ import { CANCEL } from "../ui/prompts.js";
 import { t } from "../i18n/index.js";
 
 // selection: { workflows, scripts, readme, gitignore, versionYml } (all booleans).
-// Returns: boolean/array values under the same keys, telling what is actually a removal "target" (pure function, deletes nothing).
+// Returns: `kept` (the user's own files that stay on disk) plus boolean/array values under the same keys, telling what is actually a removal "target" (pure function, deletes nothing).
 export function planUninstall(payloadRoot, targetRoot, selection) {
   const removalPlan = planRemoval(payloadRoot, targetRoot);
+  // Uninstall leaves what the user wrote (changed workflows, backups) on disk and reports it.
+  const owned = new Set(removalPlan.userOwned);
+  const kept = selection.workflows ? removalPlan.userOwned : [];
+  const workflows = selection.workflows ? removalPlan.workflows.filter((n) => !owned.has(n)) : [];
+  const leftOnDisk = selection.workflows ? kept : removalPlan.workflows;
   return {
-    workflows: selection.workflows ? removalPlan.workflows : [],
+    workflows,
+    kept,
     // baseline records the workflow hashes, so it must disappear together with the workflows.
     // The creation record of Flutter app files also lives only in the baseline, so it goes under the same item.
     appFiles: selection.workflows ? removalPlan.appFiles : [],
@@ -25,7 +31,7 @@ export function planUninstall(payloadRoot, targetRoot, selection) {
     readme: selection.readme ? hasVersionSection(targetRoot) : false,
     // If the workflows stay, so do their backup files (.bak etc.); removing the .gitignore entries would surface them in git status, so keep them.
     gitignore: selection.gitignore
-      ? hasAutoAddedEntries(targetRoot) && (selection.workflows || backupArtifacts(removalPlan.workflows).length === 0)
+      ? hasAutoAddedEntries(targetRoot) && backupArtifacts(leftOnDisk).length === 0
       : false,
     versionYml: selection.versionYml ? existsSync(join(targetRoot, PATHS.versionFile)) : false,
   };
@@ -91,6 +97,7 @@ function summarizeResult(result) {
   if (result.readme) lines.push(t("cmd.uninstall.result.readme"));
   if (result.gitignore) lines.push(t("cmd.uninstall.result.gitignore"));
   if (result.versionYml) lines.push(t("cmd.uninstall.result.versionYml"));
+  if (result.kept.length) lines.push(t("cmd.uninstall.result.kept", { n: result.kept.length }), ...result.kept.map((f) => `  - ${f}`));
   return lines.length ? lines.join("\n") : t("cmd.uninstall.result.none");
 }
 

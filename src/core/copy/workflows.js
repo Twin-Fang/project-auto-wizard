@@ -7,12 +7,12 @@ import {
   deployFilter, isDeployWorkflow, activateDeployTrigger, payloadWorkflowNames, DEFAULT_DEPLOY_STYLE, NO_DEPLOY_STYLE,
 } from "../deploy-style.js";
 import { typeInfo } from "../types.js";
-import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { PATHS, PAYLOAD, typeWorkflowDirs } from "../paths.js";
-import { exists, writeText, listYamlFiles } from "../fsutil.js";
+import { exists, writeText, listYamlFiles, moveToBackup } from "../fsutil.js";
 import { substituteEnv } from "../wizard-env.js";
 import { substitute } from "../branding.js";
-import { sha256, readBaseline } from "../baseline.js";
+import { sha256, readBaseline, isAsInstalled, toLf } from "../baseline.js";
 import { parseDeployBlock } from "../version-yml.js";
 import { log } from "../logger.js";
 import { t } from "../../i18n/index.js";
@@ -145,8 +145,8 @@ function classify(srcDir, workflowsDir, envOpts, srcText, baseline = null, filte
     const tpl = srcText(src);
     const inst = readFileSync(dst, "utf8");
     const theirs = renderVirtual(tpl, envOpts);
-    if (theirs === inst) { result.unchanged.push(filename); continue; }
-    if (base?.installed && sha256(inst) === base.installed) { result.upstreamOnly.push(filename); continue; }
+    if (toLf(theirs) === toLf(inst)) { result.unchanged.push(filename); continue; }
+    if (isAsInstalled(inst, base?.installed)) { result.upstreamOnly.push(filename); continue; }
     if (base?.rendered && sha256(theirs) === base.rendered) { result.localOnly.push(filename); continue; }
     result.changed.push(filename);
   }
@@ -307,7 +307,7 @@ function applyDecision(decision, srcDir, workflowsDir, filename, counters, srcTe
   const dst = join(workflowsDir, filename);
   if (decision === "backup") {
     // Back up the existing file as .bak, then replace it with the new version
-    renameSync(dst, dst + ".bak");
+    moveToBackup(dst);
     writeText(dst, srcText(src));
     counters.copied++;
     counters.backupAdded++;

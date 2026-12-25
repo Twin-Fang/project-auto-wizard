@@ -183,6 +183,7 @@ export default {
   "cmd.uninstall.result.readme": "README.md 버전 섹션 제거",
   "cmd.uninstall.result.gitignore": ".gitignore 자동 추가 항목 제거",
   "cmd.uninstall.result.versionYml": "version.yml 제거",
+  "cmd.uninstall.result.kept": "직접 수정했거나 백업인 파일 {n}개는 남겨 두었습니다 (.github/workflows):",
   "cmd.uninstall.result.none": "제거된 항목이 없습니다.",
   "cmd.uninstall.flow.nothing": "제거할 항목이 없습니다.",
   "cmd.uninstall.flow.title": "완전 삭제",
