@@ -58,8 +58,8 @@ function isInstalledName(name, recorded) {
 // If these files remain after a removal that keeps the workflows, the .gitignore entries must stay too, or they show up in git status.
 export const backupArtifacts = (names) => names.filter((n) => n.endsWith(".bak") || n.endsWith(".template.yaml"));
 
-// Files among the targets that hold the user's own text: every backup, and every workflow that no longer matches
-// what the wizard wrote or would have written. Without a baseline record there is nothing to compare with.
+// Targets holding the user's own text: every backup, and every workflow whose content matches neither the
+// installed nor the rendered hash of its baseline record. A file with no record is not counted.
 function userOwnedNames(wfDir, names, baseline) {
   return names.filter((name) => {
     if (name.endsWith(".bak")) return true;

@@ -12,7 +12,7 @@ import { CANCEL } from "../ui/prompts.js";
 import { t } from "../i18n/index.js";
 
 // selection: { workflows, scripts, readme, gitignore, versionYml } (all booleans).
-// Returns: boolean/array values under the same keys, telling what is actually a removal "target" (pure function, deletes nothing).
+// Returns: `kept` (the user's own files that stay on disk) plus boolean/array values under the same keys, telling what is actually a removal "target" (pure function, deletes nothing).
 export function planUninstall(payloadRoot, targetRoot, selection) {
   const removalPlan = planRemoval(payloadRoot, targetRoot);
   // Uninstall leaves what the user wrote (changed workflows, backups) on disk and reports it.
