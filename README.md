@@ -21,7 +21,7 @@ Everything it installs is plain GitHub Actions in your own repository. No API ke
 </div>
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest Version : v1.0.4 (2026-11-08)
+## Latest Version : v1.1.0 (2026-12-25)
 
 [Full release history](CHANGELOG.md)
 

@@ -1,15 +1,33 @@
 {
   "versions": [],
   "metadata": {
-    "lastUpdated": "2026-11-08T17:02:54Z",
-    "currentVersion": "1.0.4",
+    "lastUpdated": "2026-12-25T07:52:09Z",
+    "currentVersion": "1.1.0",
     "projectType": "node",
     "projectTypes": [
       "node"
     ],
-    "totalReleases": 41
+    "totalReleases": 42
   },
   "releases": [
+    {
+      "version": "1.1.0",
+      "project_types": [
+        "node"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 462,
+      "raw_summary": "### ✨ Features\n- Comment commands check who wrote the comment — run for owners, members and collaborators, list set by PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS",
+      "parsed_changes": {
+        "feat": {
+          "title": "✨ Features",
+          "items": [
+            "Comment commands check who wrote the comment — run for owners, members and collaborators, list set by PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "1.0.4",
       "project_types": [
