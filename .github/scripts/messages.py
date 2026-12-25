@@ -1197,7 +1197,7 @@ EN = {
     "wf_spring_deploy.nginx_backup_dir": "📁 Creating nginx backup directory: {dir}",
     "wf_spring_deploy.nginx_backup_file": "💾 Backing up nginx config: {file}",
     "wf_spring_deploy.nginx_find_active": "🔍 Looking up the active port in the nginx config",
-    "wf_spring_deploy.nginx_active_missing": "⚠️ No proxy_pass to port {blue} or {green} for {domain} in the nginx config → nothing changed",
+    "wf_spring_deploy.nginx_active_missing": "❌ No proxy_pass to port {blue} or {green} for {domain} in the nginx config → nothing changed",
     "wf_spring_deploy.nginx_active_port": "🎨 Current active port: {port}",
     "wf_spring_deploy.nginx_new_deploy": "🐳 New deploy → port={port} container={name}",
     "wf_spring_deploy.nginx_old_container": "🗑️ Previous container (to be removed) = {name}",

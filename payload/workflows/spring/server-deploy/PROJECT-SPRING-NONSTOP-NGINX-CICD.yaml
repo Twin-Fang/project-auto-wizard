@@ -508,7 +508,11 @@ jobs:
 
             # 8. Switch this domain's port and reload; any failure puts the old port back and fails the run
             roll_back() {
-              set_port "${ACTIVE_PORT}" && reload_nginx || m nginx_rollback_fail file="${BACKUP_FILE}"
+              # nginx may still send traffic to the new container: keep both until the old port is active again
+              if ! set_port "${ACTIVE_PORT}" || ! reload_nginx; then
+                m nginx_rollback_fail file="${BACKUP_FILE}"
+                exit 1
+              fi
               m nginx_new_cleanup name="${NEW_CONTAINER_NAME}"
               SUDO docker rm -f "${NEW_CONTAINER_NAME}" || true
               exit 1
