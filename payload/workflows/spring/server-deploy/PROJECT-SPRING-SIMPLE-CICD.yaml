@@ -251,19 +251,22 @@ jobs:
         env:
           SSH_AUTH_METHOD: ${{ env.SSH_AUTH_METHOD }}
           PAW_MSG_B64: ${{ env.PAW_MSG_B64 }}
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ env.SSH_PORT }}
-          envs: SSH_AUTH_METHOD,PAW_MSG_B64
+          envs: SSH_AUTH_METHOD,PAW_MSG_B64,SERVER_PASSWORD,DOCKERHUB_USERNAME,SERVER_HOST
           script: |
             set -e
 
             # Deployment environment
             export PATH=$PATH:/usr/local/bin
-            export PW=${{ secrets.SERVER_PASSWORD }}
+            export PW="${SERVER_PASSWORD}"
 
             # Messages arrive as base64 shell assignments (the server has no messages.py)
             eval "$(printf '%s' "$PAW_MSG_B64" | base64 -d)"
@@ -278,13 +281,13 @@ jobs:
             m simple_env_setup
 
             # Abstract sudo by SSH auth method
-            #   password mode: echo $PW | sudo -S  (servers that need a sudo password, e.g. Synology)
+            #   password mode: $PW is piped to sudo -S  (servers that need a sudo password, e.g. Synology)
             #   key mode: plain sudo  (passwordless sudo servers, e.g. AWS EC2)
             SSH_AUTH_METHOD="${SSH_AUTH_METHOD:-password}"
             if [ "${SSH_AUTH_METHOD}" = "key" ]; then
               SUDO() { sudo "$@"; }
             else
-              SUDO() { echo "$PW" | sudo -S "$@"; }
+              SUDO() { printf '%s\n' "$PW" | sudo -S "$@"; }
             fi
             m ssh_auth_method method="${SSH_AUTH_METHOD}"
 
@@ -311,11 +314,11 @@ jobs:
             m simple_config_project name="$PROJECT_NAME"
             m simple_config_container name="$CONTAINER_NAME"
             m simple_config_port port="$PORT"
-            m simple_config_image image="${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}"
+            m simple_config_image image="${DOCKERHUB_USERNAME}/${PROJECT_NAME}:${BRANCH}"
 
             # Pull the Docker image
-            m simple_image_pull image="${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}"
-            SUDO docker pull ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}
+            m simple_image_pull image="${DOCKERHUB_USERNAME}/${PROJECT_NAME}:${BRANCH}"
+            SUDO docker pull "${DOCKERHUB_USERNAME}/${PROJECT_NAME}:${BRANCH}"
 
             # Clean up the existing container
             m simple_container_check name="$CONTAINER_NAME"
@@ -350,7 +353,7 @@ jobs:
               -e "SPRING_PROFILES_ACTIVE=${{ env.SPRING_PROFILE }}" \
               -v /etc/localtime:/etc/localtime:ro \
               $VOLUME_MOUNT_OPTION \
-              ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}
+              "${DOCKERHUB_USERNAME}/${PROJECT_NAME}:${BRANCH}"
 
             # Container health check
             m simple_init_wait sec="${{ env.HEALTHCHECK_WAIT_SECONDS }}"
@@ -409,7 +412,7 @@ jobs:
                 m simple_debug_header
                 m simple_debug_pattern pattern="${{ env.HEALTHCHECK_LOG_PATTERN }}"
                 m simple_debug_container name="$CONTAINER_NAME"
-                m simple_debug_image image="${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}"
+                m simple_debug_image image="${DOCKERHUB_USERNAME}/${PROJECT_NAME}:${BRANCH}"
                 m simple_debug_port port="${PORT}:${{ env.CONTAINER_INTERNAL_PORT }}"
                 m simple_debug_volume volume="$VOLUME_MOUNT_OPTION"
                 m simple_debug_profile profile="${{ env.SPRING_PROFILE }}"
@@ -434,7 +437,7 @@ jobs:
             m simple_summary_port port="$PORT"
             m simple_summary_time time="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
             echo ""
-            m simple_access_url url="http://${{ secrets.SERVER_HOST }}:${PORT}"
+            m simple_access_url url="http://${SERVER_HOST}:${PORT}"
 
 # Usage
 # 1. Set up GitHub Secrets (DOCKERHUB_*, SERVER_*)

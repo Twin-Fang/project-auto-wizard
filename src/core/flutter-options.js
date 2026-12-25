@@ -1,8 +1,9 @@
 // Flutter options: single source of truth for the env-var mode, store deploy targets and deploy modes.
 // Store deploy targets follow the same structure as deploy-style.js (deploy style): value list, file filter, deselection cleanup.
 import { join } from "node:path";
-import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { sha256 } from "./baseline.js";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { isAsInstalled } from "./baseline.js";
+import { moveToBackup } from "./fsutil.js";
 import { t } from "../i18n/index.js";
 
 // Env-var injection mode. dart-define uses --dart-define-from-file; dotenv generates the .env for flutter_dotenv/envied.
@@ -69,12 +70,12 @@ export function cleanupDeselectedStoreWorkflows(workflowsDir, installedFilenames
     if (!existsSync(p)) continue;
 
     const known = baseline?.files?.[filename]?.installed;
-    const untouched = known && sha256(readFileSync(p, "utf8")) === known;
+    const untouched = isAsInstalled(readFileSync(p, "utf8"), known);
     if (untouched) {
       if (!dryRun) rmSync(p, { force: true });
       removed.push(filename);
     } else {
-      if (!dryRun) renameSync(p, `${p}.bak`);
+      if (!dryRun) moveToBackup(p);
       backedUp.push(filename);
     }
   }

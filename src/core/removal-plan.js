@@ -16,9 +16,10 @@
 // This file used to be src/commands/revert.js. The revert mode was removed as a subset of uninstall,
 // and only the detection logic remained, moved to core rather than commands.
 import { join, isAbsolute } from "node:path";
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { PATHS } from "./paths.js";
-import { BASELINE_DIR, BASELINE_PATH, readBaseline, appFileHash, sha256 } from "./baseline.js";
+import { BASELINE_DIR, BASELINE_PATH, readBaseline, appFileHash, sha256, isAsInstalled, toLf } from "./baseline.js";
+import { moveToBackup } from "./fsutil.js";
 import { LOG_DIR } from "./logger.js";
 import { payloadWorkflowNames } from "./deploy-style.js";
 import { SCRIPT_NAMES } from "./copy/simple.js";
@@ -44,7 +45,7 @@ function markedWorkflowNames(wfDir) {
 // recorded: set of filenames in the baseline, null when there is no baseline.
 function isInstalledName(name, recorded) {
   if (!recorded) return name.startsWith("PROJECT-");
-  const stem = name.endsWith(".bak") ? name.slice(0, -".bak".length) : name;
+  const stem = name.replace(/(\.\d+)?\.bak$/, "");
   const candidates = [name, stem];
   if (stem.endsWith(".template.yaml")) {
     const base = stem.slice(0, -".template.yaml".length);
@@ -56,6 +57,18 @@ function isInstalledName(name, recorded) {
 // Backup-derived files created by conflict handling/cleanup (.bak/.template.yaml) - what the auto-added .gitignore entries hide.
 // If these files remain after a removal that keeps the workflows, the .gitignore entries must stay too, or they show up in git status.
 export const backupArtifacts = (names) => names.filter((n) => n.endsWith(".bak") || n.endsWith(".template.yaml"));
+
+// Targets holding the user's own text: every backup, and every workflow whose content matches neither the
+// installed nor the rendered hash of its baseline record. A file with no record is not counted.
+function userOwnedNames(wfDir, names, baseline) {
+  return names.filter((name) => {
+    if (name.endsWith(".bak")) return true;
+    const base = baseline?.files?.[name];
+    if (!base) return false;
+    const text = readFileSync(join(wfDir, name), "utf8");
+    return !isAsInstalled(text, base.installed) && sha256(toLf(text)) !== base.rendered;
+  });
+}
 
 // Pure function that deletes nothing - shared by uninstall/purge/--dry-run.
 export function planRemoval(payloadRoot, targetRoot = ".") {
@@ -70,7 +83,9 @@ export function planRemoval(payloadRoot, targetRoot = ".") {
       if (existsSync(p)) removedWf.add(name);
       const templateName = (name.endsWith(".yaml") ? name.slice(0, -".yaml".length) : name) + ".template.yaml";
       if (existsSync(join(wfDir, templateName))) removedWf.add(templateName);
-      if (existsSync(p + ".bak")) removedWf.add(name + ".bak");
+      for (const file of readdirSync(wfDir)) {
+        if (file.startsWith(`${name}.`) && /^(\d+\.)?bak$/.test(file.slice(name.length + 1))) removedWf.add(file);
+      }
     }
     // (b) Files starting with the managed marker - also recognizes files renamed or deleted in the payload.
     const recorded = baseline ? new Set(Object.keys(baseline.files)) : null;
@@ -93,7 +108,8 @@ export function planRemoval(payloadRoot, targetRoot = ".") {
   // If only the run logs (.wizard/logs) remain, the whole folder goes too - a log folder left after all
   // installed files are gone is not a "complete removal".
   const baselineDirs = existsSync(join(targetRoot, BASELINE_PATH)) || existsSync(join(targetRoot, LOG_DIR)) ? [BASELINE_DIR] : [];
-  return { workflows: [...removedWf], scripts: removedScripts, appFiles, baseline: baselineDirs };
+  const workflows = [...removedWf];
+  return { workflows, userOwned: userOwnedNames(wfDir, workflows, baseline), scripts: removedScripts, appFiles, baseline: baselineDirs };
 }
 
 // Old workflows to clean up on update - files the wizard installed (baseline record + managed marker) that are not in the payload now.
@@ -117,11 +133,11 @@ export function cleanupStaleWorkflows(targetRoot, names, baseline, { dryRun = fa
     const p = join(wfDir, name);
     if (!existsSync(p)) continue;
     const known = baseline?.files?.[name]?.installed;
-    if (known && sha256(readFileSync(p, "utf8")) === known) {
+    if (isAsInstalled(readFileSync(p, "utf8"), known)) {
       if (!dryRun) rmSync(p, { force: true });
       removed.push(name);
     } else {
-      if (!dryRun) renameSync(p, `${p}.bak`);
+      if (!dryRun) moveToBackup(p);
       backedUp.push(name);
     }
   }

@@ -295,7 +295,7 @@ jobs:
             if [ "${SSH_AUTH_METHOD}" = "key" ]; then
               SUDO() { sudo "$@"; }
             else
-              SUDO() { echo "$PW" | sudo -S "$@"; }
+              SUDO() { printf '%s\n' "$PW" | sudo -S "$@"; }
             fi
             m ssh_auth_method method="${SSH_AUTH_METHOD}"
 
@@ -435,15 +435,14 @@ jobs:
             if SUDO docker ps -a --format '{{.Names}}' | grep -Eq "^${OLD_NAME}$"; then
               m inflight_wait sec="${IN_FLIGHT_WAIT}"
               sleep ${IN_FLIGHT_WAIT}
+              OLD_IMAGE="$(SUDO docker inspect --format '{{.Image}}' "${OLD_NAME}" 2>/dev/null || true)"
               m old_removed name="${OLD_NAME}"
               SUDO docker rm -f "${OLD_NAME}"
+              # Only the replaced container's image; docker refuses while another container uses it
+              if [ -n "${OLD_IMAGE}" ]; then SUDO docker rmi "${OLD_IMAGE}" || m old_image_kept image="${OLD_IMAGE}"; fi
             else
               m old_absent name="${OLD_NAME}"
             fi
-
-            # 10. Clean up dangling images
-            m prune_dangling
-            SUDO docker image prune -af
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             m traefik_done name="${NEW_NAME}"

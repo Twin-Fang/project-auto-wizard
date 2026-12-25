@@ -2,8 +2,9 @@
 // Nginx zero-downtime and Traefik zero-downtime are never used together, so only one is installed.
 // The chosen one is installed with its push trigger enabled, so nothing is installed that then never runs.
 import { join } from "node:path";
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
-import { sha256 } from "./baseline.js";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { isAsInstalled } from "./baseline.js";
+import { moveToBackup } from "./fsutil.js";
 import { PAYLOAD, typeWorkflowDirs } from "./paths.js";
 import { SINGLE_SERVER_CD_FILES } from "./types.js";
 import { t } from "../i18n/index.js";
@@ -160,12 +161,12 @@ export function cleanupOtherDeployWorkflows(workflowsDir, installedFilenames, st
     if (!existsSync(p)) continue;
 
     const known = baseline?.files?.[filename]?.installed;
-    const untouched = written.has(filename) || (known && sha256(readFileSync(p, "utf8")) === known);
+    const untouched = written.has(filename) || isAsInstalled(readFileSync(p, "utf8"), known);
     if (untouched) {
       if (!dryRun) rmSync(p, { force: true });
       removed.push(filename);
     } else {
-      if (!dryRun) renameSync(p, `${p}.bak`);
+      if (!dryRun) moveToBackup(p);
       backedUp.push(filename);
     }
   }

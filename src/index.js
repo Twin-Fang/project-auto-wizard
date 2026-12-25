@@ -266,6 +266,7 @@ async function runInner(argv, {
         r.gitignore && t("cli.index.removedGitignore"), r.versionYml && "version.yml",
       ].filter(Boolean).join(", ");
       console.error(t("cli.index.removed", { removed }));
+      if (r.kept.length) console.error([t("cmd.uninstall.result.kept", { n: r.kept.length }), ...r.kept.map((f) => `  - ${f}`)].join("\n"));
       return 0;
     }
     if (!process.stdout.isTTY) {
