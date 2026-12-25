@@ -94,7 +94,7 @@ export const TARGETS = [
       BUILD_JOB_NAME: "Build React/Next.js application",
       // Whole echo line; the message is resolved on the runner and handed to the remote script (see the template)
       PULL_LINE: [
-        "m \"${{ env.PAW_M_cicd_pull_image }}\" image=\"${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}\"",
+        "m \"${{ env.PAW_M_cicd_pull_image }}\" image=\"${DOCKERHUB_USERNAME}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}\"",
       ],
       HEADER: [
         "# React / Next.js CI/CD deployment",
@@ -118,7 +118,7 @@ export const TARGETS = [
         "  # 🚀 Deploy environment ({{MAIN_BRANCH}} branch)",
         "  # Uses the PROJECT_DEPLOY_PORT value from GitHub Secrets",
         "  # Falls back to 3000 when it is not set",
-        "  PORT=${{ secrets.PROJECT_DEPLOY_PORT || '3000' }}",
+        "  PORT=\"${PROJECT_DEPLOY_PORT}\"",
         "  CONTAINER_NAME=\"${PROJECT_NAME}-front-deploy\"",
         "  m \"${{ env.PAW_M_cicd_deploy_start }}\" branch=\"$BRANCH\"",
         "",

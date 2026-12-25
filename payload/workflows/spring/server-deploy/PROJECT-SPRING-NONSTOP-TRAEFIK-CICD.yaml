@@ -295,7 +295,7 @@ jobs:
             if [ "${SSH_AUTH_METHOD}" = "key" ]; then
               SUDO() { sudo "$@"; }
             else
-              SUDO() { echo "$PW" | sudo -S "$@"; }
+              SUDO() { printf '%s\n' "$PW" | sudo -S "$@"; }
             fi
             m ssh_auth_method method="${SSH_AUTH_METHOD}"
 

@@ -535,19 +535,23 @@ jobs:
 
       - name: Deploy to server
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ env.SSH_PORT }}
+          envs: SERVER_PASSWORD,DOCKERHUB_USERNAME
           script: |
             ${{ env.PAW_REMOTE }}
 
             set -e
 
             export PATH=$PATH:/usr/local/bin
-            export PW="${{ secrets.SERVER_PASSWORD }}"
+            export PW="${SERVER_PASSWORD}"
 
             # sudo wrapper that depends on the SSH auth method
             SSH_AUTH_METHOD="${{ env.SSH_AUTH_METHOD }}"
@@ -555,14 +559,14 @@ jobs:
             if [ "${SSH_AUTH_METHOD}" = "key" ]; then
               SUDO() { sudo "$@"; }
             else
-              SUDO() { echo "$PW" | sudo -S "$@"; }
+              SUDO() { printf '%s\n' "$PW" | sudo -S "$@"; }
             fi
             m wf_preview.r_ssh_auth ssh_auth_method="${SSH_AUTH_METHOD}"
 
             PR_NUMBER=${{ github.event.issue.number }}
             PROJECT_NAME="${{ env.PROJECT_PATH != '.' && format('{0}-spring', env.PROJECT_NAME) || env.PROJECT_NAME }}"
             CONTAINER_NAME="${PROJECT_NAME}-pr-${PR_NUMBER}"
-            IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:pr-${PR_NUMBER}"
+            IMAGE="${DOCKERHUB_USERNAME}/${PROJECT_NAME}:pr-${PR_NUMBER}"
             DOMAIN="${PROJECT_NAME}-pr-${PR_NUMBER}.${{ env.PREVIEW_DOMAIN_SUFFIX }}"
             INTERNAL_PORT="${{ env.INTERNAL_PORT }}"
             TRAEFIK_NETWORK="${{ env.TRAEFIK_NETWORK }}"
@@ -1371,19 +1375,23 @@ jobs:
       - name: Deploy to server
         if: steps.check_branch.outputs.exists == 'true'
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ env.SSH_PORT }}
+          envs: SERVER_PASSWORD,DOCKERHUB_USERNAME
           script: |
             ${{ env.PAW_REMOTE }}
 
             set -e
 
             export PATH=$PATH:/usr/local/bin
-            export PW="${{ secrets.SERVER_PASSWORD }}"
+            export PW="${SERVER_PASSWORD}"
 
             # sudo wrapper that depends on the SSH auth method
             SSH_AUTH_METHOD="${{ env.SSH_AUTH_METHOD }}"
@@ -1391,14 +1399,14 @@ jobs:
             if [ "${SSH_AUTH_METHOD}" = "key" ]; then
               SUDO() { sudo "$@"; }
             else
-              SUDO() { echo "$PW" | sudo -S "$@"; }
+              SUDO() { printf '%s\n' "$PW" | sudo -S "$@"; }
             fi
             m wf_preview.r_ssh_auth ssh_auth_method="${SSH_AUTH_METHOD}"
 
             ISSUE_NUMBER=${{ needs.get-branch-from-issue.outputs.issue_number }}
             PROJECT_NAME="${{ env.PROJECT_PATH != '.' && format('{0}-spring', env.PROJECT_NAME) || env.PROJECT_NAME }}"
             CONTAINER_NAME="${PROJECT_NAME}-pr-${ISSUE_NUMBER}"
-            IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:pr-${ISSUE_NUMBER}"
+            IMAGE="${DOCKERHUB_USERNAME}/${PROJECT_NAME}:pr-${ISSUE_NUMBER}"
             DOMAIN="${PROJECT_NAME}-pr-${ISSUE_NUMBER}.${{ env.PREVIEW_DOMAIN_SUFFIX }}"
             INTERNAL_PORT="${{ env.INTERNAL_PORT }}"
             TRAEFIK_NETWORK="${{ env.TRAEFIK_NETWORK }}"
@@ -1814,17 +1822,21 @@ jobs:
       - name: Remove container & image
         if: steps.precheck.outputs.ready == 'true'
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ env.SSH_PORT }}
+          envs: SERVER_PASSWORD,DOCKERHUB_USERNAME
           script: |
             ${{ env.PAW_REMOTE }}
 
             export PATH=$PATH:/usr/local/bin
-            export PW="${{ secrets.SERVER_PASSWORD }}"
+            export PW="${SERVER_PASSWORD}"
 
             # sudo wrapper that depends on the SSH auth method
             SSH_AUTH_METHOD="${{ env.SSH_AUTH_METHOD }}"
@@ -1832,14 +1844,14 @@ jobs:
             if [ "${SSH_AUTH_METHOD}" = "key" ]; then
               SUDO() { sudo "$@"; }
             else
-              SUDO() { echo "$PW" | sudo -S "$@"; }
+              SUDO() { printf '%s\n' "$PW" | sudo -S "$@"; }
             fi
             m wf_preview.r_ssh_auth ssh_auth_method="${SSH_AUTH_METHOD}"
 
             PR_NUMBER=${{ steps.pr_number.outputs.number }}
             PROJECT_NAME="${{ env.PROJECT_PATH != '.' && format('{0}-spring', env.PROJECT_NAME) || env.PROJECT_NAME }}"
             CONTAINER_NAME="${PROJECT_NAME}-pr-${PR_NUMBER}"
-            IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:pr-${PR_NUMBER}"
+            IMAGE="${DOCKERHUB_USERNAME}/${PROJECT_NAME}:pr-${PR_NUMBER}"
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             m wf_preview.r_destroy_head
