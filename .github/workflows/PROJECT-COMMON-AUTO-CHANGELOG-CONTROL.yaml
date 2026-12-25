@@ -556,7 +556,7 @@ jobs:
               echo "::error::$(m wf_changelog.merge_commit_disabled)"
             else
               # Branch protection is a standing rule, not a propagation delay: name the cause and the options.
-              # Whatever the cause, the next step renames the PR so a merge you make yourself still publishes the release.
+              # Whatever the cause, the next step renames the PR so a merge commit you make yourself still publishes the release.
               REVIEW_DECISION=$(gh pr view "$PR_NUMBER" --json reviewDecision -q .reviewDecision 2>/dev/null || echo "")
               MERGE_STATE=$(gh pr view "$PR_NUMBER" --json mergeStateStatus -q .mergeStateStatus 2>/dev/null || echo "")
               if [ "$REVIEW_DECISION" = "REVIEW_REQUIRED" ] || [ "$REVIEW_DECISION" = "CHANGES_REQUESTED" ]; then
