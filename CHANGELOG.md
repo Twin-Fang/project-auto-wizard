@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 1.0.4  
-**Last updated:** 2026-11-08T17:02:54Z  
+**Current version:** 1.1.0  
+**Last updated:** 2026-12-25T07:52:09Z  
+
+---
+
+## [1.1.0] - 2026-12-25
+
+**PR:** #462  
+
+**✨ Features**
+- Comment commands check who wrote the comment — run for owners, members and collaborators, list set by PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS
 
 ---
 

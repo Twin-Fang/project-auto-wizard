@@ -40,7 +40,13 @@ jobs:
   trigger-builds:
     name: Trigger build workflows
     # Detect the /wizard app build / /wizard apk build / /wizard ios build keywords (word order does not matter)
+    # Comment commands run for owners, members and collaborators (in a private repository, for anyone who can comment).
+    # Change the list with the repository variable PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS, a JSON array.
     if: |
+      (
+        github.event.repository.private == true ||
+        contains(fromJSON(vars.PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS || '["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+      ) &&
       contains(github.event.comment.body, '/wizard') &&
       (
         (contains(github.event.comment.body, 'build') && contains(github.event.comment.body, 'app')) ||

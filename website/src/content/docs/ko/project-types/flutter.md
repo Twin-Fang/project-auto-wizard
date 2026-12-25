@@ -38,6 +38,8 @@ Android를 고르면 `android/fastlane/Fastfile.playstore`, iOS를 고르면 `io
 /wizard apk build 20260609_#349_feature   특정 브랜치 빌드
 ```
 
+이 댓글 명령은 owner, member, collaborator만 실행할 수 있습니다(비공개 저장소는 댓글을 달 수 있는 누구나). 목록을 바꾸려면 저장소 변수 `PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS`에 JSON 배열을 넣으세요. 예: `["OWNER","MEMBER"]`
+
 어순은 상관없습니다(`build app`도 동작). 브랜치명을 생략하면 PR의 head 브랜치, 이슈라면 Issue Helper 댓글의 브랜치를 씁니다.
 
 ## 마법사가 묻는 선택지
