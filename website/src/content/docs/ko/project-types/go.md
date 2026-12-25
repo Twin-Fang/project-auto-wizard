@@ -31,6 +31,8 @@ description: Go 프로젝트의 CI, PR 프리뷰, 서버 배포.
 /wizard server status    현재 상태 확인
 ```
 
+이 댓글 명령은 owner, member, collaborator만 실행할 수 있습니다(비공개 저장소는 댓글을 달 수 있는 누구나). 목록을 바꾸려면 저장소 변수 `PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS`에 JSON 배열을 넣으세요. 예: `["OWNER","MEMBER"]`
+
 서버에 Traefik 컨테이너(`traefik-network`)가 실행 중이어야 하고, `*.pr.example.com` 같은 와일드카드 DNS가 필요합니다.
 
 ## Secret

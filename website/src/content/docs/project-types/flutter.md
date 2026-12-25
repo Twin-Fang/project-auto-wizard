@@ -38,6 +38,8 @@ Selecting Android also creates `android/fastlane/Fastfile.playstore`. Selecting 
 /wizard apk build 20260609_#349_feature   build a specific branch
 ```
 
+Only owners, members and collaborators can start these with a comment (in a private repository, anyone who can comment). To change the list, set the repository variable `PROJECT_AUTO_WIZARD_TRIGGER_ASSOCIATIONS` to a JSON array, for example `["OWNER","MEMBER"]`.
+
 Word order does not matter (`build app` works too). Without a branch name, the PR head branch, or for an issue the branch from the Issue Helper comment, is used.
 
 ## Options the wizard asks
