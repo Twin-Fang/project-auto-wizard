@@ -97,7 +97,6 @@ your-repo/
 │   ├── workflows/
 │   │   ├── PROJECT-COMMON-AUTO-CHANGELOG-CONTROL.yaml   # リリース PR: 次のバージョン、ノート、CHANGELOG、自動マージ
 │   │   ├── PROJECT-COMMON-RELEASE-PUBLISH.yaml          # vX.Y.Z タグと GitHub Release
-│   │   ├── PROJECT-COMMON-RELEASE-PR-MERGED.yaml        # squash や rebase でマージしたリリース PR を公開
 │   │   ├── PROJECT-COMMON-VERSION-CONTROL.yaml          # main への直接 push でパッチリリース
 │   │   ├── PROJECT-COMMON-README-VERSION-UPDATE.yaml    # README の "Latest Version" 行を更新
 │   │   ├── PROJECT-COMMON-AI-PR-SUMMARY.yaml            # 機能 PR の要約コメント
@@ -150,7 +149,7 @@ flowchart LR
 ## 実際のリポジトリのための設計
 
 - **デフォルト設定のまま動きます。** リリース自動化に Secret も個人アクセストークンも不要で、組織のデフォルトのワークフロー権限（read）で動作します。各ワークフローは必要な権限を自分で宣言します。
-- **どのマージ方法でも公開されます。** リリース PR を merge commit、squash、rebase のどれでマージしても公開され、`main` への直接 push ではパッチリリースが作られ、テンプレートから作った新しいリポジトリでは作られません。
+- **リリース PR は merge commit でマージしてください。** squash や rebase でマージすると `[skip ci]` により公開がスキップされることがあります。その場合は RELEASE-PUBLISH を手動で実行してください。`main` への直接 push ではパッチリリースが作られ、テンプレートから作った新しいリポジトリでは作られません。
 - **保護されたブランチは隠さず説明します。** ルールが自動マージを止めた場合は、どのルールが原因で何を変えればよいかを実行ログに残し、手動でマージしたリリース PR も公開されます。
 - **自分の変更は更新でも残ります。** 更新はインストール記録と比較して、編集したファイルを残します。`--dry-run`、`--mode status`、`--mode doctor`、`--mode uninstall` ですべての変更を確認・取り消しできます。
 - **テストされています。** PR ごとに Node.js 20、22、24 と Linux、Windows で 1,800 以上の Node.js テストと 300 以上の Python テストが動き、リリースの流れは実際の GitHub リポジトリで最初から最後まで確認して、結果を issue に記録しています。

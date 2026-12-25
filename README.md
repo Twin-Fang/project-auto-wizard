@@ -98,7 +98,6 @@ your-repo/
 │   ├── workflows/
 │   │   ├── PROJECT-COMMON-AUTO-CHANGELOG-CONTROL.yaml   # release PR: next version, notes, CHANGELOG, automerge
 │   │   ├── PROJECT-COMMON-RELEASE-PUBLISH.yaml          # tag vX.Y.Z and GitHub Release
-│   │   ├── PROJECT-COMMON-RELEASE-PR-MERGED.yaml        # publishes release PRs merged with squash or rebase
 │   │   ├── PROJECT-COMMON-VERSION-CONTROL.yaml          # patch release for direct pushes to main
 │   │   ├── PROJECT-COMMON-README-VERSION-UPDATE.yaml    # keeps the README "Latest Version" line current
 │   │   ├── PROJECT-COMMON-AI-PR-SUMMARY.yaml            # summary comment on feature PRs
@@ -151,7 +150,7 @@ Release notes are rule-based by default. You can turn on GitHub Copilot (uses yo
 ## Built for real repositories
 
 - **Works with default settings.** Release automation needs no secrets and no personal access token, and runs under an organization's default workflow permission (read). Each workflow declares the permissions it needs.
-- **Every merge method publishes.** A release PR merged with a merge commit, squash or rebase is published; a direct push to `main` gets a patch release; a new repository created from a template does not.
+- **Merge the release PR with a merge commit.** A squash or rebase merge can skip the publish through `[skip ci]`; then run RELEASE-PUBLISH by hand. A direct push to `main` gets a patch release; a new repository created from a template does not.
 - **Protected branches are explained, not hidden.** When a rule blocks the automatic merge, the run says which rule and what to change, and a release PR you merge by hand still publishes.
 - **Your edits survive updates.** Updates compare against the install record and keep files you changed; `--dry-run`, `--mode status`, `--mode doctor` and `--mode uninstall` show and undo every change.
 - **Tested.** Over 1,800 Node.js and 300 Python tests run on every pull request on Node.js 20, 22 and 24, Linux and Windows. Release flows are exercised end to end on real GitHub repositories, with the results recorded in the issues.

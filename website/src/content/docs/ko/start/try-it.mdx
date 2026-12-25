@@ -123,7 +123,7 @@ import shotGithubRelease from '../../../../../../assets/demo/try-codespaces/shot
 
 - `develop`에 `fix:` 커밋을 하고 릴리스 PR을 다시 열면 patch 버전만 올라갑니다.
 - `feat!: rename greet`처럼 `!`를 붙이면 major 버전이 올라갑니다.
-- `develop`의 `version.yml`에서 `release_automerge: false`로 바꾸면 릴리스 PR 제목이 `chore(release): vX.Y.Z`로 바뀌고, 어떤 머지 방식이든 직접 머지하기를 기다립니다.
+- `develop`의 `version.yml`에서 `release_automerge: false`로 바꾸면 릴리스 PR 제목이 `chore(release): vX.Y.Z`로 바뀌고, merge commit으로 직접 머지하기를 기다립니다.
 - 각 워크플로우가 하는 일은 [릴리스 흐름](../../understand/release-flow/), 자기 프로젝트에 설치하는 방법은 [빠른 시작](../quickstart/)을 보세요.
 
 ## 무언가 일어나지 않을 때

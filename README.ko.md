@@ -97,7 +97,6 @@ your-repo/
 │   ├── workflows/
 │   │   ├── PROJECT-COMMON-AUTO-CHANGELOG-CONTROL.yaml   # 릴리스 PR: 다음 버전, 노트, CHANGELOG, 자동 머지
 │   │   ├── PROJECT-COMMON-RELEASE-PUBLISH.yaml          # vX.Y.Z 태그와 GitHub Release
-│   │   ├── PROJECT-COMMON-RELEASE-PR-MERGED.yaml        # squash·rebase로 머지한 릴리스 PR 발행
 │   │   ├── PROJECT-COMMON-VERSION-CONTROL.yaml          # main 직접 push의 patch 릴리스
 │   │   ├── PROJECT-COMMON-README-VERSION-UPDATE.yaml    # README "Latest Version" 줄 갱신
 │   │   ├── PROJECT-COMMON-AI-PR-SUMMARY.yaml            # 기능 PR 요약 댓글
@@ -150,7 +149,7 @@ flowchart LR
 ## 실제 레포를 위한 설계
 
 - **기본 설정 그대로 동작합니다.** 릴리스 자동화에는 Secret도 개인 액세스 토큰도 필요 없고, 조직의 기본 워크플로우 권한(read)에서 돕니다. 워크플로우마다 필요한 권한을 직접 선언합니다.
-- **어떤 머지 방식이든 발행됩니다.** 릴리스 PR을 merge commit, squash, rebase 중 무엇으로 머지해도 발행되고, `main`에 직접 push하면 patch 릴리스가 생기며, 템플릿으로 만든 새 레포에는 생기지 않습니다.
+- **릴리스 PR은 merge commit으로 머지하세요.** squash나 rebase 머지는 `[skip ci]` 때문에 발행이 건너뛰어질 수 있으며, 그때는 RELEASE-PUBLISH를 직접 실행하세요. `main`에 직접 push하면 patch 릴리스가 생기며, 템플릿으로 만든 새 레포에는 생기지 않습니다.
 - **보호된 브랜치는 숨기지 않고 설명합니다.** 규칙 때문에 자동 머지가 막히면 어떤 규칙이 막았고 무엇을 바꾸면 되는지 실행 로그에 남기고, 사람이 직접 머지한 릴리스 PR도 발행됩니다.
 - **사용자 수정은 업데이트에서도 지켜집니다.** 업데이트는 설치 기록과 비교해 사용자가 고친 파일을 유지하고, `--dry-run`, `--mode status`, `--mode doctor`, `--mode uninstall`로 모든 변경을 확인하고 되돌릴 수 있습니다.
 - **테스트됩니다.** PR마다 Node.js 20, 22, 24와 Linux, Windows에서 Node.js 테스트 1,800개 이상과 Python 테스트 300개 이상이 돌고, 릴리스 흐름은 실제 GitHub 레포에서 처음부터 끝까지 밟아 결과를 이슈에 기록합니다.
